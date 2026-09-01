@@ -1,0 +1,5 @@
+{
+  "name": "VibeCheck AI - Virtual Wardrobe and Fashion Assistant",
+  "description": "An AI-powered mobile fashion assistant for digital wardrobe creation, outfit generation, virtual try-on, shopping intelligence, trend analysis, analytics, and sustainable styling.",
+  "requestFramePermissions": ["camera", "geolocation"]
+}

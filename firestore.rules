@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) 
+        && request.resource.data.keys().hasAll(['userId', 'email'])
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if isOwner(userId)
+        && request.resource.data.userId == resource.data.userId;
+
+      // Subcollections
+      match /wardrobe/{itemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) 
+          && isValidId(itemId)
+          && request.resource.data.userId == request.auth.uid;
+        allow update: if isOwner(userId)
+          && request.resource.data.userId == resource.data.userId;
+        allow delete: if isOwner(userId);
+      }
+
+      match /history/{historyId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(historyId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /savedOutfits/{outfitId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(outfitId);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

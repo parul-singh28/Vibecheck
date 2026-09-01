@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Information about the user's style and body",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "userPhoto": { "type": "string", "description": "Base64 string or URL" },
+        "aura": {
+          "type": "object",
+          "properties": {
+            "undertone": { "type": "string" },
+            "recommendedPalette": { "type": "array", "items": { "type": "string" } },
+            "analysis": { "type": "string" }
+          }
+        },
+        "measurements": {
+          "type": "object",
+          "properties": {
+            "height": { "type": "string" },
+            "weight": { "type": "string" },
+            "bodyType": { "type": "string" }
+          }
+        },
+        "wardrobeGaps": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["userId", "email"]
+    },
+    "WardrobeItem": {
+      "title": "Wardrobe Item",
+      "description": "A single piece of clothing",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "color": { "type": "string" },
+        "style": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "wearCount": { "type": "number" },
+        "fitAnalysis": {
+          "type": "object",
+          "properties": {
+            "fit": { "type": "string" },
+            "reasoning": { "type": "string" }
+          }
+        }
+      }
+    },
+    "HistoryEntry": {
+      "title": "History Entry",
+      "description": "A previously generated styling session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "lookName": { "type": "string" },
+        "event": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "string" } },
+        "resultImage": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores user aura and profile data"
+    },
+    "/users/{userId}/wardrobe/{itemId}": {
+      "schema": "WardrobeItem",
+      "description": "User's clothing items"
+    },
+    "/users/{userId}/savedOutfits/{outfitId}": {
+      "schema": "HistoryEntry",
+      "description": "Manually saved outfit combinations"
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": "HistoryEntry",
+      "description": "Generated styling sessions"
+    }
+  }
+}
