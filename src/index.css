@@ -1,75 +1,51 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-@import "tailwindcss";
-
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
-  
-  --color-brand-50: #121212;
-  --color-brand-100: #1a1a1a;
-  --color-brand-200: #2a2a2a;
-  --color-brand-300: #3a3a3a;
-  --color-brand-400: #4a4a4a;
-  --color-brand-500: #888888;
-  --color-brand-600: #aaaaaa;
-  --color-brand-700: #cccccc;
-  --color-brand-800: #eeeeee;
-  --color-brand-900: #ffffff;
-  
-  --color-neon: #d8b46a;
-  --color-neon-dim: rgba(216, 180, 106, 0.2);
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
   body {
-    @apply bg-[#0b0d10] text-white font-sans antialiased selection:bg-[#17c3b2] selection:text-black;
-  }
-  
-  h1, h2, h3, h4 {
-    @apply font-display tracking-normal;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   }
 }
 
-.glass {
-  @apply bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.glass-dark {
-  @apply bg-black/40 backdrop-blur-2xl border border-white/5 shadow-2xl;
+/* Crisp SaaS scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.neon-glow {
-  @apply shadow-[0_0_18px_rgba(216,180,106,0.24)];
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.neon-border {
-  @apply border border-neon/30 hover:border-neon transition-colors;
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.35);
+  border-radius: 9999px;
 }
 
-.card-hover {
-  @apply transition-all duration-500 hover:shadow-[0_0_30px_rgba(216,180,106,0.14)] hover:-translate-y-2;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(107, 114, 128, 0.55);
 }
 
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  @apply bg-transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-white/10 rounded-full hover:bg-white/20;
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.magazine-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 2rem;
+.animate-modal-in {
+  animation: modalIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

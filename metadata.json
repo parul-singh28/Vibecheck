@@ -1,5 +1,5 @@
 {
-  "name": "VibeCheck AI - Virtual Wardrobe and Fashion Assistant",
-  "description": "An AI-powered mobile fashion assistant for digital wardrobe creation, outfit generation, virtual try-on, shopping intelligence, trend analysis, analytics, and sustainable styling.",
-  "requestFramePermissions": ["camera", "geolocation"]
+  "name": "Avataar — Personal AI Wardrobe OS",
+  "description": "Clean, responsive SaaS workspace for digital wardrobe management, AI outfit generation, wardrobe gap analysis, smart decluttering, and circularity tracking.",
+  "requestFramePermissions": ["camera"]
 }
