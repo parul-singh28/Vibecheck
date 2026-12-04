@@ -7,10 +7,12 @@ import {
   STYLES,
   AVAILABILITY_STATUS,
 } from '../constants/wardrobeConstants';
-import { analyzeImageFile } from '../services/visionService';
+import { analyzeImageFile, removeImageBackground } from '../services/visionService';
 
 export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData = null }) {
-  const [imagePreview, setImagePreview] = useState(prefilledData?.imageUrl || null);
+  const [originalImage, setOriginalImage] = useState(prefilledData?.imageUrl || null);
+  const [cutoutImage, setCutoutImage] = useState(null);
+  const [previewMode, setPreviewMode] = useState('cutout'); // 'original' | 'cutout'
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiDetected, setAiDetected] = useState(null);
 
@@ -42,9 +44,14 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
     const reader = new FileReader();
     reader.onload = async (e) => {
       const dataUrl = e.target.result;
-      setImagePreview(dataUrl);
+      setOriginalImage(dataUrl);
       setIsAnalyzing(true);
-      const analysis = await analyzeImageFile(dataUrl);
+      const [analysis, bgRemoved] = await Promise.all([
+        analyzeImageFile(dataUrl),
+        removeImageBackground(dataUrl),
+      ]);
+      setCutoutImage(bgRemoved);
+      setPreviewMode('cutout');
       setAiDetected(analysis);
       setColor(analysis.dominantColor);
       setColorHex(analysis.colorHex);
@@ -61,6 +68,8 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
     setArr(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
   };
 
+  const activeImage = previewMode === 'cutout' && cutoutImage ? cutoutImage : originalImage;
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -72,7 +81,7 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
       category,
       subCategory,
       imageUrl:
-        imagePreview ||
+        activeImage ||
         'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?w=800&auto=format&fit=crop&q=80',
       color,
       colorHex,
@@ -106,7 +115,7 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
               Add Garment to Wardrobe
             </h2>
             <p className="text-xs text-gray-500 dark:text-zinc-400">
-              Upload a photo for AI attribute detection, then review or edit fields.
+              Upload a photo for AI attribute detection & background cutout, then review fields.
             </p>
           </div>
           <button
@@ -119,16 +128,60 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
 
         <form onSubmit={handleSubmit} className="p-6 max-h-[80vh] overflow-y-auto space-y-6 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-            {/* Image Upload */}
+            {/* Image Upload + Before/After Cutout Toggle */}
             <div className="md:col-span-5 space-y-3">
-              <div className="aspect-[4/5] rounded-lg border border-dashed border-gray-300 dark:border-zinc-700 bg-[#F9FAFB] dark:bg-zinc-900 overflow-hidden flex items-center justify-center relative">
-                {imagePreview ? (
+              {originalImage && cutoutImage && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-gray-500 dark:text-zinc-400">
+                    Background Removal
+                  </span>
+                  <div className="inline-flex rounded-md border border-gray-200 dark:border-zinc-700 bg-[#F9FAFB] dark:bg-zinc-900 p-0.5 text-[11px] font-medium">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('original')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        previewMode === 'original'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-gray-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      Before
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('cutout')}
+                      className={`px-2 py-0.5 rounded transition ${
+                        previewMode === 'cutout'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-gray-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      After Cutout
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div
+                className={`aspect-[4/5] rounded-lg border border-dashed border-gray-300 dark:border-zinc-700 overflow-hidden flex items-center justify-center relative ${
+                  previewMode === 'cutout' && cutoutImage
+                    ? 'bg-[radial-gradient(#d1d5db_1px,transparent_1px)] dark:bg-[radial-gradient(#3f3f46_1px,transparent_1px)] [background-size:12px_12px] bg-white dark:bg-zinc-950'
+                    : 'bg-[#F9FAFB] dark:bg-zinc-900'
+                }`}
+              >
+                {activeImage ? (
                   <>
-                    <img src={imagePreview} alt="Garment preview" className="w-full h-full object-cover" />
+                    <img
+                      src={activeImage}
+                      alt="Garment preview"
+                      className={`w-full h-full ${
+                        previewMode === 'cutout' && cutoutImage ? 'object-contain p-3' : 'object-cover'
+                      }`}
+                    />
                     {isAnalyzing && (
                       <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-white gap-2">
                         <RefreshCw className="w-5 h-5 animate-spin" />
-                        <span className="text-xs font-medium">Detecting attributes...</span>
+                        <span className="text-xs font-medium">Removing background & tagging...</span>
                       </div>
                     )}
                   </>
@@ -349,7 +402,6 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
             </div>
           </div>
 
-          {/* Seasons & Occasions */}
           <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-zinc-800">
             <div>
               <span className="font-medium text-gray-700 dark:text-zinc-300 block mb-1.5">
@@ -396,7 +448,6 @@ export default function AddItemModal({ isOpen, onClose, onAddItem, prefilledData
             </div>
           </div>
 
-          {/* Price, Date, Rating, Notes */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-gray-200 dark:border-zinc-800">
             <div>
               <label className="font-medium text-gray-700 dark:text-zinc-300 block mb-1">

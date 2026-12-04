@@ -34,6 +34,7 @@ export default function Sidebar({
   laundryCount = 0,
   attentionCount = 0,
   onOpenLaundry,
+  onOpenShowcase,
 }) {
   const handleSelect = (id) => {
     setActiveTab(id);
@@ -54,7 +55,7 @@ export default function Sidebar({
         {/* Brand Header */}
         <div className={`h-14 flex items-center ${isCompact ? 'justify-center px-2' : 'justify-between px-4'} border-b border-gray-200 dark:border-zinc-800 shrink-0`}>
           <button
-            onClick={() => handleSelect('home')}
+            onClick={() => (onOpenShowcase ? onOpenShowcase() : handleSelect('home'))}
             className="flex items-center gap-2.5 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
             <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-semibold text-xs tracking-tight shrink-0">

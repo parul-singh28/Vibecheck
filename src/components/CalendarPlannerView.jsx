@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarDays, Plus, Check, Trash2, X } from 'lucide-react';
+import { CalendarDays, Plus, Check, Trash2, X, CloudSun, Umbrella, Wind } from 'lucide-react';
 import { PillBadge } from './ui/StatusBadge';
 
 export default function CalendarPlannerView({
@@ -16,6 +16,32 @@ export default function CalendarPlannerView({
   const [occasionInput, setOccasionInput] = useState('Client Presentation');
   const [selectedOutfitId, setSelectedOutfitId] = useState(savedOutfits[0]?.id || '');
   const [notesInput, setNotesInput] = useState('');
+
+  // 7-day weather forecast strip inspired by aiwardrobe.co Weekly Plan
+  const forecastDays = Array.from({ length: 7 }).map((_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() + idx);
+    const iso = d.toISOString().split('T')[0];
+    const templates = [
+      { temp: '24°C', cond: 'Clear', note: 'Breathable poplin & loafers', icon: CloudSun },
+      { temp: '19°C', cond: 'Crisp Breeze', note: 'Bring a light blazer', icon: Wind },
+      { temp: '21°C', cond: 'Light Showers', note: "Don't forget an umbrella", icon: Umbrella },
+      { temp: '25°C', cond: 'Sunny', note: 'Light natural fibers', icon: CloudSun },
+      { temp: '22°C', cond: 'Mild', note: 'Ideal smart-casual layering', icon: CloudSun },
+      { temp: '18°C', cond: 'Cool', note: 'Merino knit or coat', icon: Wind },
+      { temp: '24°C', cond: 'Clear', note: 'Relaxed weekend denim', icon: CloudSun },
+    ];
+    const meta = templates[idx % templates.length];
+    const plan = calendarPlans.find((p) => p.date === iso);
+    return {
+      iso,
+      dayShort: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      dayNum: d.getDate(),
+      isToday: idx === 0,
+      ...meta,
+      plan,
+    };
+  });
 
   const getItemsForPlan = (plan) => {
     if (plan.itemIds?.length) {
@@ -41,19 +67,17 @@ export default function CalendarPlannerView({
     setNotesInput('');
   };
 
-  const sortedPlans = [...calendarPlans].sort(
-    (a, b) => new Date(a.date) - new Date(b.date)
-  );
+  const sortedPlans = [...calendarPlans].sort((a, b) => new Date(a.date) - new Date(b.date));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-zinc-50">
-            Outfit Planner
+            Weekly Plan & Outfit Calendar
           </h1>
           <p className="text-sm text-gray-500 dark:text-zinc-400 mt-0.5">
-            Plan upcoming outfits across workdays, travel, and events.
+            7-day weather-synced outfit schedule with packing and layering reminders.
           </p>
         </div>
 
@@ -65,6 +89,64 @@ export default function CalendarPlannerView({
           <span>Schedule Outfit</span>
         </button>
       </div>
+
+      {/* 7-Day Forecast Strip (Inspired by aiwardrobe.co Step 03) */}
+      <section className="p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#18181B] space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-gray-900 dark:text-zinc-100">
+            7-Day Forecast Strip
+          </span>
+          <span className="text-[11px] text-gray-500 dark:text-zinc-400">
+            Click any day to schedule an outfit
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {forecastDays.map((day) => {
+            const Icon = day.icon;
+            return (
+              <button
+                key={day.iso}
+                onClick={() => {
+                  setSelectedDate(day.iso);
+                  setIsModalOpen(true);
+                }}
+                className={`p-3 rounded-lg border text-left transition flex flex-col justify-between gap-2 ${
+                  day.isToday
+                    ? 'border-indigo-600 bg-indigo-500/5 dark:bg-indigo-500/10'
+                    : 'border-gray-200 dark:border-zinc-800 bg-[#F9FAFB] dark:bg-zinc-900/50 hover:border-gray-300 dark:hover:border-zinc-700'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-gray-900 dark:text-zinc-100 tabular-nums">
+                    {day.dayShort} {day.dayNum}
+                  </span>
+                  <Icon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                </div>
+
+                <div>
+                  <div className="text-xs font-semibold text-gray-900 dark:text-zinc-100 tabular-nums">
+                    {day.temp}
+                  </div>
+                  <div className="text-[10px] text-gray-500 dark:text-zinc-400 truncate">
+                    {day.note}
+                  </div>
+                </div>
+
+                {day.plan ? (
+                  <PillBadge variant="success" className="w-fit">
+                    {day.plan.occasion.split(' ')[0]}
+                  </PillBadge>
+                ) : (
+                  <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
+                    + Plan look
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {sortedPlans.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

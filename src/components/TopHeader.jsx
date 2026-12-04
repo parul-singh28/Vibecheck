@@ -27,6 +27,7 @@ export default function TopHeader({
   onLoadSample,
   onClearWardrobe,
   wardrobeCount = 0,
+  onOpenShowcase,
 }) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -91,6 +92,13 @@ export default function TopHeader({
         </button>
 
         {/* Express Quick Action */}
+        <button
+          onClick={onOpenShowcase}
+          className="hidden xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#18181B] hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-600 dark:text-zinc-300 text-xs font-medium transition"
+        >
+          <span>Showcase</span>
+        </button>
+
         <button
           onClick={onOpenExpressWear}
           className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#18181B] hover:bg-gray-50 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 text-xs font-medium transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"

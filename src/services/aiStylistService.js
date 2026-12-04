@@ -4,9 +4,57 @@ export function getAvailableItems(wardrobe = []) {
   return wardrobe.filter(item => item.status === 'available');
 }
 
-export function generateOutfitOfTheDay(wardrobe = []) {
+export function getWeatherContext(weather = 'mild') {
+  const map = {
+    hot: {
+      temp: '32°C',
+      condition: 'Clear & Warm',
+      humidity: '52%',
+      wind: '8 km/h',
+      tip: 'Stay cool with breathable cotton, poplin, and linen.',
+      reminder: 'Sunglasses & light fabrics',
+    },
+    mild: {
+      temp: '24°C',
+      condition: 'Clear',
+      humidity: '46%',
+      wind: '10 km/h',
+      tip: 'Balanced mid-weight separates work cleanly indoors and out.',
+      reminder: 'Light blazer optional for AC',
+    },
+    chilly: {
+      temp: '16°C',
+      condition: 'Crisp Breeze',
+      humidity: '58%',
+      wind: '14 km/h',
+      tip: 'Layer structured outerwear over fine merino or poplin.',
+      reminder: 'Bring a tailored blazer or coat',
+    },
+    cold: {
+      temp: '9°C',
+      condition: 'Cold',
+      humidity: '64%',
+      wind: '18 km/h',
+      tip: 'Anchor with wool coats, ribbed knits, and closed leather shoes.',
+      reminder: 'Heavy wool coat recommended',
+    },
+    rainy: {
+      temp: '21°C',
+      condition: 'Light Showers',
+      humidity: '82%',
+      wind: '16 km/h',
+      tip: 'Prefer darker bottoms and closed footwear over suede.',
+      reminder: "Don't forget an umbrella",
+    },
+  };
+  return map[weather] || map.mild;
+}
+
+export function generateOutfitOfTheDay(wardrobe = [], context = {}) {
   const available = getAvailableItems(wardrobe);
   if (available.length === 0) return null;
+
+  const { occasion = 'Work', weather = 'mild' } = context;
 
   const tops = available.filter(i => i.category === 'tops');
   const bottoms = available.filter(i => i.category === 'bottoms');
@@ -15,13 +63,12 @@ export function generateOutfitOfTheDay(wardrobe = []) {
   const shoes = available.filter(i => i.category === 'shoes');
   const bags = available.filter(i => i.category === 'bags');
   const jewellery = available.filter(i => i.category === 'jewellery');
-  const scarves = available.filter(i => i.category === 'scarves_dupattas');
 
   const canBuildSeparates = tops.length > 0 && bottoms.length > 0;
-  const useDress = dresses.length > 0 && (!canBuildSeparates || Math.random() > 0.72);
+  const useDress = dresses.length > 0 && (!canBuildSeparates || occasion === 'Night out');
 
   const outfitItems = [];
-  let title = "Today's Look";
+  let title = "Today's edit";
   let rationale = '';
 
   if (useDress) {
@@ -31,7 +78,7 @@ export function generateOutfitOfTheDay(wardrobe = []) {
     const shoe = shoes.find(s => areColorsHarmonious(dress.color, s.color).compatible) || shoes[0];
     if (shoe) outfitItems.push(shoe);
 
-    if (outerwear.length > 0) {
+    if (outerwear.length > 0 && weather !== 'hot') {
       const coat = outerwear.find(o => areColorsHarmonious(dress.color, o.color).compatible);
       if (coat) outfitItems.push(coat);
     }
@@ -40,9 +87,11 @@ export function generateOutfitOfTheDay(wardrobe = []) {
     if (jewellery.length > 0) outfitItems.push(jewellery[0]);
 
     title = `${dress.color} Silhouette`;
-    rationale = `Built around ${dress.name} (${dress.material}). Paired with ${shoe ? shoe.name.toLowerCase() : 'minimal accessories'} for balanced proportions and zero visual noise.`;
+    rationale = `Built around ${dress.name} (${dress.material}). Paired with ${shoe ? shoe.name.toLowerCase() : 'minimal accessories'} for balanced proportions.`;
   } else {
-    const top = tops.length > 0 ? tops[Math.floor(Math.random() * tops.length)] : null;
+    const topPool = tops.filter(t => !occasion || (t.occasion || []).some(o => o.toLowerCase().includes(occasion.toLowerCase().split(' ')[0])));
+    const topList = topPool.length > 0 ? topPool : tops;
+    const top = topList.length > 0 ? topList[Math.floor(Math.random() * topList.length)] : null;
     if (top) outfitItems.push(top);
 
     let bottom = null;
@@ -51,11 +100,6 @@ export function generateOutfitOfTheDay(wardrobe = []) {
       const pool = matched.length > 0 ? matched : bottoms;
       bottom = pool[Math.floor(Math.random() * pool.length)];
       outfitItems.push(bottom);
-    }
-
-    if (outerwear.length > 0 && Math.random() > 0.25) {
-      const layer = outerwear.find(o => !top || areColorsHarmonious(top.color, o.color).compatible);
-      if (layer) outfitItems.push(layer);
     }
 
     if (shoes.length > 0) {
@@ -69,16 +113,19 @@ export function generateOutfitOfTheDay(wardrobe = []) {
       outfitItems.push(bag);
     }
 
-    if (jewellery.length > 0) outfitItems.push(jewellery[0]);
-    if (scarves.length > 0 && Math.random() > 0.65) outfitItems.push(scarves[0]);
+    if (outerwear.length > 0 && (weather === 'chilly' || weather === 'cold' || occasion === 'Work')) {
+      const layer = outerwear.find(o => !top || areColorsHarmonious(top.color, o.color).compatible);
+      if (layer) outfitItems.push(layer);
+    }
 
     if (outfitItems.length === 0 && available.length > 0) {
       outfitItems.push(available[0]);
     }
 
-    title = top && bottom ? `${top.color} + ${bottom.color}` : (outfitItems[0]?.name || 'Daily Curation');
+    const weatherNote = getWeatherContext(weather);
+    title = top && bottom ? `${top.color} + ${bottom.color}` : (outfitItems[0]?.name || "Today's Edit");
     rationale = top && bottom
-      ? `The neutral grounding between ${top.color.toLowerCase()} and ${bottom.color.toLowerCase()} keeps proportions sharp, while subtle hardware unifies the silhouette.`
+      ? `${weatherNote.tip} Pairing ${top.color.toLowerCase()} with ${bottom.color.toLowerCase()} keeps proportions sharp for ${occasion.toLowerCase()}.`
       : `Selected from your currently available wardrobe items for effortless daily rotation.`;
   }
 
@@ -89,7 +136,96 @@ export function generateOutfitOfTheDay(wardrobe = []) {
     items: outfitItems,
     rationale,
     score: 96,
-    occasion: 'Daily Rotation',
+    occasion,
+    weather,
+  };
+}
+
+/**
+ * Swap a single slot inside an outfit with the next compatible available piece in the same category.
+ */
+export function swapOutfitSlot(wardrobe = [], currentItems = [], itemToSwap) {
+  if (!itemToSwap) return currentItems;
+  const available = getAvailableItems(wardrobe);
+  const candidates = available.filter(
+    i => i.category === itemToSwap.category && i.id !== itemToSwap.id
+  );
+  if (candidates.length === 0) return currentItems;
+
+  const anchor = currentItems.find(i => i.id !== itemToSwap.id);
+  const scored = candidates
+    .map(c => ({
+      item: c,
+      score: anchor ? areColorsHarmonious(anchor.color, c.color).score : 90,
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const replacement = scored[Math.floor(Math.random() * Math.min(2, scored.length))]?.item || candidates[0];
+  return currentItems.map(i => (i.id === itemToSwap.id ? replacement : i));
+}
+
+/**
+ * Answer natural-language closet questions using actual wardrobe items (inspired by GetWardrobe AI assistant).
+ */
+export function answerWardrobePrompt(promptText = '', wardrobe = []) {
+  const q = promptText.toLowerCase();
+  const available = getAvailableItems(wardrobe);
+
+  if (available.length === 0) {
+    return {
+      summary: 'Your wardrobe is currently empty. Add at least 2 garments to receive grounded outfit answers.',
+      items: [],
+    };
+  }
+
+  if (q.includes('cost') || q.includes('cpw') || q.includes('best value') || q.includes('most')) {
+    const sorted = [...wardrobe]
+      .filter(i => (i.wearCount || 0) > 0)
+      .sort((a, b) => (a.price / Math.max(1, a.wearCount)) - (b.price / Math.max(1, b.wearCount)))
+      .slice(0, 4);
+    const top = sorted[0];
+    return {
+      summary: top
+        ? `Your lowest cost-per-wear piece is ${top.name} at ₹${Math.round(top.price / Math.max(1, top.wearCount))}/wear (${top.wearCount} wears).`
+        : 'Log wears on your garments to compute cost-per-wear rankings.',
+      items: sorted,
+    };
+  }
+
+  if (q.includes('travel') || q.includes('pack') || q.includes('3-day') || q.includes('capsule')) {
+    const capsule = [
+      available.find(i => i.category === 'tops'),
+      available.filter(i => i.category === 'tops')[1],
+      available.find(i => i.category === 'bottoms'),
+      available.find(i => i.category === 'outerwear'),
+      available.find(i => i.category === 'shoes'),
+      available.find(i => i.category === 'bags'),
+    ].filter(Boolean);
+    return {
+      summary: `Here is a ${capsule.length}-piece mix-and-match travel capsule from your available closet that creates up to 6 distinct looks.`,
+      items: capsule,
+    };
+  }
+
+  if (q.includes('trouser') || q.includes('review') || q.includes('meeting') || q.includes('formal') || q.includes('work')) {
+    const look = [
+      available.find(i => i.category === 'tops' && (i.color.includes('White') || i.style?.includes('Tailored'))) || available.find(i => i.category === 'tops'),
+      available.find(i => i.category === 'bottoms' && i.subCategory?.includes('Trousers')) || available.find(i => i.category === 'bottoms'),
+      available.find(i => i.category === 'outerwear'),
+      available.find(i => i.category === 'shoes' && i.subCategory?.includes('Loafers')) || available.find(i => i.category === 'shoes'),
+      available.find(i => i.category === 'bags'),
+    ].filter(Boolean);
+    return {
+      summary: `For a formal meeting or review, pair ${look.map(i => i.name).slice(0, 3).join(' + ')} for crisp architectural lines.`,
+      items: look,
+    };
+  }
+
+  // Default smart recommendation
+  const fallbackLook = generateOutfitOfTheDay(wardrobe, { occasion: 'Casual', weather: 'mild' });
+  return {
+    summary: fallbackLook?.rationale || 'Curated from your available garments.',
+    items: fallbackLook?.items || available.slice(0, 4),
   };
 }
 
@@ -115,7 +251,6 @@ export function generateOccasionOutfits(wardrobe = [], filters = {}) {
 
   const generated = [];
 
-  // Formula 1: Tailored / Occasion Primary
   const f1 = [];
   if (occasion.toLowerCase().includes('festiv') || occasion.toLowerCase().includes('wedding')) {
     const ethnic = dresses.find(d => d.style?.toLowerCase().includes('ethnic') || d.style?.toLowerCase().includes('fusion')) || dresses[0];
@@ -148,7 +283,6 @@ export function generateOccasionOutfits(wardrobe = [], filters = {}) {
     });
   }
 
-  // Formula 2: Smart Casual Ease
   const f2 = [];
   const casualTop = tops.find(t => t.pattern === 'Striped' || t.style?.includes('Casual')) || tops[1] || tops[0];
   const casualBottom = bottoms.find(b => b.subCategory?.toLowerCase().includes('jeans')) || bottoms[0];
@@ -171,7 +305,6 @@ export function generateOccasionOutfits(wardrobe = [], filters = {}) {
     });
   }
 
-  // Formula 3: Elevated Day-to-Evening
   const f3 = [];
   const dressOrSkirt = dresses.find(d => d.material?.toLowerCase().includes('satin') || d.style?.includes('Minimalist')) ||
     bottoms.find(b => b.subCategory?.toLowerCase().includes('skirt'));

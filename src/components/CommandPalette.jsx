@@ -23,6 +23,7 @@ export default function CommandPalette({
   theme,
   onToggleTheme,
   onSimulateLoading,
+  onOpenShowcase,
 }) {
   const [query, setQuery] = useState('');
 
@@ -97,6 +98,16 @@ export default function CommandPalette({
       icon: Loader2,
       action: () => {
         onSimulateLoading();
+        onClose();
+      },
+    },
+    {
+      id: 'showcase',
+      label: 'Open Product Showcase Landing',
+      shortcut: 'H',
+      icon: Sparkles,
+      action: () => {
+        onOpenShowcase?.();
         onClose();
       },
     },

@@ -58,6 +58,76 @@ export async function analyzeImageFile(imageSource) {
   });
 }
 
+/**
+ * Client-side background cutout processor.
+ * Samples border corners to estimate background tone and keys out matching perimeter/uniform pixels
+ * onto a transparent PNG data URL for studio flatlay previews.
+ */
+export async function removeImageBackground(imageSource) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      try {
+        const maxDim = 480;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const frame = ctx.getImageData(0, 0, w, h);
+        const data = frame.data;
+
+        // Sample 4 corners for background RGB average
+        const corners = [
+          0,
+          (w - 1) * 4,
+          ((h - 1) * w) * 4,
+          ((h - 1) * w + (w - 1)) * 4,
+        ];
+        let bgR = 0, bgG = 0, bgB = 0;
+        corners.forEach((idx) => {
+          bgR += data[idx];
+          bgG += data[idx + 1];
+          bgB += data[idx + 2];
+        });
+        bgR /= 4;
+        bgG /= 4;
+        bgB /= 4;
+
+        const threshold = 42;
+        const softRange = 20;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const dr = data[i] - bgR;
+          const dg = data[i + 1] - bgG;
+          const db = data[i + 2] - bgB;
+          const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+          if (dist < threshold) {
+            data[i + 3] = 0;
+          } else if (dist < threshold + softRange) {
+            const alphaFactor = (dist - threshold) / softRange;
+            data[i + 3] = Math.round(data[i + 3] * alphaFactor);
+          }
+        }
+
+        ctx.putImageData(frame, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(imageSource);
+      }
+    };
+    img.onerror = () => resolve(imageSource);
+    img.src = imageSource;
+  });
+}
+
 function findClosestColor(r, g, b) {
   let minDiff = Infinity;
   let closest = PALETTE_COLORS[0];

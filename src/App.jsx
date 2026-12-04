@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import TopHeader from './components/TopHeader';
 import CommandPalette from './components/CommandPalette';
+import ShowcaseLanding from './components/ShowcaseLanding';
 import DashboardHome from './components/DashboardHome';
 import WardrobeView from './components/WardrobeView';
 import StyleMeView from './components/StyleMeView';
@@ -16,24 +17,25 @@ import LaundryModal from './components/LaundryModal';
 import { DashboardSkeleton, WardrobeGridSkeleton } from './components/ui/Skeleton';
 
 import { StorageService } from './services/storageService';
-import { generateOutfitOfTheDay } from './services/aiStylistService';
+import { generateOutfitOfTheDay, swapOutfitSlot } from './services/aiStylistService';
 import { WARDROBE_CATEGORIES } from './constants/wardrobeConstants';
 
 export default function App() {
+  const [surface, setSurface] = useState('showcase'); // 'showcase' | 'workspace'
   const [activeTab, setActiveTab] = useState('home');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => StorageService.getTheme());
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const [wardrobe, setWardrobe] = useState([]);
-  const [savedOutfits, setSavedOutfits] = useState([]);
-  const [calendarPlans, setCalendarPlans] = useState([]);
-  const [styleProfile, setStyleProfile] = useState({});
-  const [gapStatuses, setGapStatuses] = useState({});
+  const [wardrobe, setWardrobe] = useState(() => StorageService.getWardrobe());
+  const [savedOutfits, setSavedOutfits] = useState(() => StorageService.getSavedOutfits());
+  const [calendarPlans, setCalendarPlans] = useState(() => StorageService.getCalendarPlans());
+  const [styleProfile, setStyleProfile] = useState(() => StorageService.getStyleProfile());
+  const [gapStatuses, setGapStatuses] = useState(() => StorageService.getGapStatuses());
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  const [ootd, setOotd] = useState(null);
+  const [ootd, setOotd] = useState(() => generateOutfitOfTheDay(StorageService.getWardrobe()));
 
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
@@ -49,7 +51,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  // Sync dark/light class on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -60,21 +61,6 @@ export default function App() {
     StorageService.saveTheme(theme);
   }, [theme]);
 
-  // Initial load with brief crisp skeleton
-  useEffect(() => {
-    const loadedWardrobe = StorageService.getWardrobe();
-    setWardrobe(loadedWardrobe);
-    setSavedOutfits(StorageService.getSavedOutfits());
-    setCalendarPlans(StorageService.getCalendarPlans());
-    setStyleProfile(StorageService.getStyleProfile());
-    setGapStatuses(StorageService.getGapStatuses());
-    setOotd(generateOutfitOfTheDay(loadedWardrobe));
-
-    const timer = setTimeout(() => setIsLoading(false), 320);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -86,7 +72,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const enterWorkspaceTab = (tab = 'home') => {
+    setSurface('workspace');
+    setActiveTab(tab);
+  };
+
   const handleSimulateLoading = () => {
+    setSurface('workspace');
     setIsLoading(true);
     setTimeout(() => setIsLoading(false), 900);
   };
@@ -124,8 +116,15 @@ export default function App() {
     showToast('Wear logged & cost-per-wear updated');
   };
 
-  const handleRefreshOotd = () => {
-    setOotd(generateOutfitOfTheDay(wardrobe));
+  const handleRefreshOotd = (ctx = {}) => {
+    setOotd(generateOutfitOfTheDay(wardrobe, ctx));
+  };
+
+  const handleSwapOotdSlot = (itemToSwap) => {
+    if (!ootd?.items) return;
+    const swapped = swapOutfitSlot(wardrobe, ootd.items, itemToSwap);
+    setOotd({ ...ootd, items: swapped });
+    showToast(`Swapped ${itemToSwap.category.replace('_', ' ')}`);
   };
 
   const handleSaveOutfit = (outfit) => {
@@ -158,7 +157,7 @@ export default function App() {
       isWorn: false,
     };
     setCalendarPlans(StorageService.saveCalendarPlan(plan));
-    setActiveTab('planner');
+    enterWorkspaceTab('planner');
     showToast('Scheduled for tomorrow');
   };
 
@@ -221,172 +220,188 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen flex bg-white dark:bg-[#09090B] text-gray-900 dark:text-zinc-50">
-      {/* Left Collapsible Sidebar */}
-      <Sidebar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        collapsed={sidebarCollapsed}
-        setCollapsed={setSidebarCollapsed}
-        mobileOpen={mobileMenuOpen}
-        setMobileOpen={setMobileMenuOpen}
-        wardrobeCount={wardrobe.length}
-        laundryCount={laundryCount}
-        attentionCount={attentionCount}
-        onOpenLaundry={() => setIsLaundryOpen(true)}
-      />
-
-      {/* Right Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <TopHeader
-          activeTab={activeTab}
-          subBreadcrumb={subBreadcrumb}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onOpenCommandPalette={() => setIsCommandOpen(true)}
+    <>
+      {surface === 'showcase' ? (
+        <ShowcaseLanding
+          wardrobe={wardrobe}
+          onEnterStudio={() => enterWorkspaceTab('home')}
+          onSelectTab={(tab) => enterWorkspaceTab(tab)}
+          onSelectItem={setSelectedItem}
           onOpenAddItem={() => {
             setPrefilledAddItem(null);
             setIsAddItemOpen(true);
           }}
-          onOpenExpressWear={() => setIsExpressOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          onSimulateLoading={handleSimulateLoading}
-          onNavigateProfile={() => setActiveTab('profile')}
-          onLoadSample={handleLoadSample}
-          onClearWardrobe={handleClearWardrobe}
-          wardrobeCount={wardrobe.length}
         />
+      ) : (
+        <div className="min-h-screen flex bg-white dark:bg-[#09090B] text-gray-900 dark:text-zinc-50">
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            collapsed={sidebarCollapsed}
+            setCollapsed={setSidebarCollapsed}
+            mobileOpen={mobileMenuOpen}
+            setMobileOpen={setMobileMenuOpen}
+            wardrobeCount={wardrobe.length}
+            laundryCount={laundryCount}
+            attentionCount={attentionCount}
+            onOpenLaundry={() => setIsLaundryOpen(true)}
+            onOpenShowcase={() => setSurface('showcase')}
+          />
 
-        <main className="flex-1 w-full max-w-[1400px] mx-auto p-4 sm:p-6">
-          {isLoading ? (
-            activeTab === 'wardrobe' ? <WardrobeGridSkeleton /> : <DashboardSkeleton />
-          ) : (
-            <>
-              {activeTab === 'home' && (
-                <DashboardHome
-                  wardrobe={wardrobe}
-                  ootd={ootd}
-                  onRefreshOotd={handleRefreshOotd}
-                  onSaveOutfit={handleSaveOutfit}
-                  onRateOutfit={handleRateOutfit}
-                  onScheduleOutfit={handleScheduleOutfit}
-                  onLogWear={handleLogWear}
-                  setActiveTab={setActiveTab}
-                  onOpenAddItem={() => {
-                    setPrefilledAddItem(null);
-                    setIsAddItemOpen(true);
-                  }}
-                  onOpenExpressWear={() => setIsExpressOpen(true)}
-                  onSelectItem={setSelectedItem}
-                  savedOutfits={savedOutfits}
-                  onLoadSample={handleLoadSample}
-                />
+          <div className="flex-1 min-w-0 flex flex-col">
+            <TopHeader
+              activeTab={activeTab}
+              subBreadcrumb={subBreadcrumb}
+              onOpenMobileMenu={() => setMobileMenuOpen(true)}
+              onOpenCommandPalette={() => setIsCommandOpen(true)}
+              onOpenAddItem={() => {
+                setPrefilledAddItem(null);
+                setIsAddItemOpen(true);
+              }}
+              onOpenExpressWear={() => setIsExpressOpen(true)}
+              theme={theme}
+              onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              onSimulateLoading={handleSimulateLoading}
+              onNavigateProfile={() => setActiveTab('profile')}
+              onLoadSample={handleLoadSample}
+              onClearWardrobe={handleClearWardrobe}
+              wardrobeCount={wardrobe.length}
+              onOpenShowcase={() => setSurface('showcase')}
+            />
+
+            <main className="flex-1 w-full max-w-[1400px] mx-auto p-4 sm:p-6">
+              {isLoading ? (
+                activeTab === 'wardrobe' ? <WardrobeGridSkeleton /> : <DashboardSkeleton />
+              ) : (
+                <>
+                  {activeTab === 'home' && (
+                    <DashboardHome
+                      wardrobe={wardrobe}
+                      ootd={ootd}
+                      onRefreshOotd={handleRefreshOotd}
+                      onSwapOotdSlot={handleSwapOotdSlot}
+                      onSaveOutfit={handleSaveOutfit}
+                      onRateOutfit={handleRateOutfit}
+                      onScheduleOutfit={handleScheduleOutfit}
+                      onLogWear={handleLogWear}
+                      setActiveTab={setActiveTab}
+                      onOpenAddItem={() => {
+                        setPrefilledAddItem(null);
+                        setIsAddItemOpen(true);
+                      }}
+                      onOpenExpressWear={() => setIsExpressOpen(true)}
+                      onSelectItem={setSelectedItem}
+                      savedOutfits={savedOutfits}
+                      onLoadSample={handleLoadSample}
+                    />
+                  )}
+
+                  {activeTab === 'wardrobe' && (
+                    <WardrobeView
+                      wardrobe={wardrobe}
+                      onSelectItem={setSelectedItem}
+                      onOpenAddItem={() => {
+                        setPrefilledAddItem(null);
+                        setIsAddItemOpen(true);
+                      }}
+                      onToggleStatus={handleToggleStatus}
+                      onLoadSample={handleLoadSample}
+                      isLoading={isLoading}
+                      selectedCategory={selectedCategory}
+                      setSelectedCategory={setSelectedCategory}
+                    />
+                  )}
+
+                  {activeTab === 'style_me' && (
+                    <StyleMeView
+                      wardrobe={wardrobe}
+                      onSaveOutfit={handleSaveOutfit}
+                      onScheduleOutfit={handleScheduleOutfit}
+                      onLogWear={handleLogWear}
+                      onSelectItem={setSelectedItem}
+                      onOpenAddItem={() => {
+                        setPrefilledAddItem(null);
+                        setIsAddItemOpen(true);
+                      }}
+                    />
+                  )}
+
+                  {activeTab === 'planner' && (
+                    <CalendarPlannerView
+                      wardrobe={wardrobe}
+                      calendarPlans={calendarPlans}
+                      savedOutfits={savedOutfits}
+                      onAddPlan={handleAddPlan}
+                      onMarkWorn={handleMarkPlanWorn}
+                      onDeletePlan={handleDeletePlan}
+                      onSelectItem={setSelectedItem}
+                    />
+                  )}
+
+                  {activeTab === 'gaps' && (
+                    <WardrobeGapsView
+                      wardrobe={wardrobe}
+                      gapStatuses={gapStatuses}
+                      onSetGapStatus={handleSetGapStatus}
+                      onOpenAddItemWithPrefill={(data) => {
+                        setPrefilledAddItem(data);
+                        setIsAddItemOpen(true);
+                      }}
+                      onSelectItem={setSelectedItem}
+                      onOpenAddItem={() => {
+                        setPrefilledAddItem(null);
+                        setIsAddItemOpen(true);
+                      }}
+                    />
+                  )}
+
+                  {activeTab === 'declutter' && (
+                    <DeclutterView
+                      wardrobe={wardrobe}
+                      onUpdateItem={handleUpdateItem}
+                      onDeleteItem={handleDeleteItem}
+                      onSelectItem={setSelectedItem}
+                      onOpenAddItem={() => {
+                        setPrefilledAddItem(null);
+                        setIsAddItemOpen(true);
+                      }}
+                    />
+                  )}
+
+                  {activeTab === 'profile' && (
+                    <StyleProfileView
+                      wardrobe={wardrobe}
+                      styleProfile={styleProfile}
+                      onUpdateProfile={(updated) => {
+                        StorageService.saveStyleProfile(updated);
+                        setStyleProfile(updated);
+                        showToast('Style profile updated');
+                      }}
+                      onLoadSample={handleLoadSample}
+                      onClearWardrobe={handleClearWardrobe}
+                      onImportData={handleImportReload}
+                    />
+                  )}
+                </>
               )}
+            </main>
+          </div>
+        </div>
+      )}
 
-              {activeTab === 'wardrobe' && (
-                <WardrobeView
-                  wardrobe={wardrobe}
-                  onSelectItem={setSelectedItem}
-                  onOpenAddItem={() => {
-                    setPrefilledAddItem(null);
-                    setIsAddItemOpen(true);
-                  }}
-                  onToggleStatus={handleToggleStatus}
-                  onLoadSample={handleLoadSample}
-                  isLoading={isLoading}
-                  selectedCategory={selectedCategory}
-                  setSelectedCategory={setSelectedCategory}
-                />
-              )}
-
-              {activeTab === 'style_me' && (
-                <StyleMeView
-                  wardrobe={wardrobe}
-                  onSaveOutfit={handleSaveOutfit}
-                  onScheduleOutfit={handleScheduleOutfit}
-                  onLogWear={handleLogWear}
-                  onSelectItem={setSelectedItem}
-                  onOpenAddItem={() => {
-                    setPrefilledAddItem(null);
-                    setIsAddItemOpen(true);
-                  }}
-                />
-              )}
-
-              {activeTab === 'planner' && (
-                <CalendarPlannerView
-                  wardrobe={wardrobe}
-                  calendarPlans={calendarPlans}
-                  savedOutfits={savedOutfits}
-                  onAddPlan={handleAddPlan}
-                  onMarkWorn={handleMarkPlanWorn}
-                  onDeletePlan={handleDeletePlan}
-                  onSelectItem={setSelectedItem}
-                />
-              )}
-
-              {activeTab === 'gaps' && (
-                <WardrobeGapsView
-                  wardrobe={wardrobe}
-                  gapStatuses={gapStatuses}
-                  onSetGapStatus={handleSetGapStatus}
-                  onOpenAddItemWithPrefill={(data) => {
-                    setPrefilledAddItem(data);
-                    setIsAddItemOpen(true);
-                  }}
-                  onSelectItem={setSelectedItem}
-                  onOpenAddItem={() => {
-                    setPrefilledAddItem(null);
-                    setIsAddItemOpen(true);
-                  }}
-                />
-              )}
-
-              {activeTab === 'declutter' && (
-                <DeclutterView
-                  wardrobe={wardrobe}
-                  onUpdateItem={handleUpdateItem}
-                  onDeleteItem={handleDeleteItem}
-                  onSelectItem={setSelectedItem}
-                  onOpenAddItem={() => {
-                    setPrefilledAddItem(null);
-                    setIsAddItemOpen(true);
-                  }}
-                />
-              )}
-
-              {activeTab === 'profile' && (
-                <StyleProfileView
-                  wardrobe={wardrobe}
-                  styleProfile={styleProfile}
-                  onUpdateProfile={(updated) => {
-                    StorageService.saveStyleProfile(updated);
-                    setStyleProfile(updated);
-                    showToast('Style profile updated');
-                  }}
-                  onLoadSample={handleLoadSample}
-                  onClearWardrobe={handleClearWardrobe}
-                  onImportData={handleImportReload}
-                />
-              )}
-            </>
-          )}
-        </main>
-      </div>
-
-      {/* Toast */}
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 px-3.5 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium shadow-lg animate-modal-in">
           {toast}
         </div>
       )}
 
-      {/* Command Palette (Cmd+K) */}
       <CommandPalette
         isOpen={isCommandOpen}
         onClose={() => setIsCommandOpen(false)}
         wardrobe={wardrobe}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => enterWorkspaceTab(tab)}
         onSelectItem={setSelectedItem}
         onOpenAddItem={() => {
           setPrefilledAddItem(null);
@@ -396,9 +411,9 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onSimulateLoading={handleSimulateLoading}
+        onOpenShowcase={() => setSurface('showcase')}
       />
 
-      {/* Modals */}
       <AddItemModal
         isOpen={isAddItemOpen}
         onClose={() => setIsAddItemOpen(false)}
@@ -437,6 +452,6 @@ export default function App() {
         onUpdateItem={handleUpdateItem}
         onSelectItem={setSelectedItem}
       />
-    </div>
+    </>
   );
 }
